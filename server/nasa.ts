@@ -1,3 +1,4 @@
+import { academyCases, academyDocumentation, academySource } from '@/data/academy';
 import { parseFirmsCsv } from '@/data/firms';
 import {
   type Dataset,
@@ -74,6 +75,25 @@ export async function getEvents() {
     const result = eonetResponseSchema.safeParse(JSON.parse(raw));
     if (!result.success) throw new ApiError(502, 'El formato recibido de EONET no es válido.');
     return { ...result.data, retrievedAt: new Date().toISOString() };
+  });
+}
+export async function getAcademyCase(id: string): Promise<Dataset> {
+  const selected = academyCases.find((item) => item.id === id);
+  if (!selected) throw new ApiError(404, 'Caso de NASA no encontrado.');
+  return cached(`academy:${id}`, async () => {
+    const csv = await cached('academy:csv', () => download(academySource));
+    const parsed = parseFirmsCsv(csv, selected.bbox);
+    if (!parsed.observations.length)
+      throw new ApiError(404, 'La muestra no contiene observaciones en este sector.');
+    return datasetSchema.parse({
+      ...selected,
+      id: `academy-${id}-2023-07-12`,
+      sourceUrl: academySource,
+      documentationUrl: academyDocumentation,
+      sourceSha256: new Bun.CryptoHasher('sha256').update(csv).digest('hex'),
+      retrievedAt: new Date().toISOString(),
+      ...parsed,
+    });
   });
 }
 export async function getFirms(input: unknown, mapKey: string | undefined): Promise<Dataset> {

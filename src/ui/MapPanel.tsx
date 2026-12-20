@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { CircleMarker, MapContainer, Popup, TileLayer, useMap, ZoomControl } from 'react-leaflet';
 import type { Dataset, Detection } from '@/domain/models';
+import { t } from '@/lib/i18n';
 import { dayNightLabel, processingLabel, satelliteLabel } from '@/lib/presentation';
 import { Icon } from '@/ui/Icon';
 import { Term } from '@/ui/Term';
@@ -59,8 +60,9 @@ interface Props {
   observations: Detection[];
   currentIds: ReadonlySet<string>;
   at: string;
+  actions?: ReactNode;
 }
-export function MapPanel({ bbox, observations, currentIds, at }: Props) {
+export function MapPanel({ bbox, observations, currentIds, at, actions }: Props) {
   const [base, setBase] = useState<BaseLayer>('nasa');
   const [colorMode, setColorMode] = useState<ColorMode>('stage');
   const [reset, setReset] = useState(0);
@@ -72,10 +74,10 @@ export function MapPanel({ bbox, observations, currentIds, at }: Props) {
       <div className="map-toolbar">
         <div className="flex items-center gap-2">
           <Icon name="MapPin" />
-          <span>Mapa de observaciones</span>
+          <span>{t('Mapa de observaciones')}</span>
         </div>
         <div className="map-toolbar-controls">
-          <div className="color-mode" role="radiogroup" aria-label="Color de las detecciones">
+          <div className="color-mode" role="radiogroup" aria-label={t('Color de las detecciones')}>
             <label>
               <input
                 type="radio"
@@ -84,7 +86,7 @@ export function MapPanel({ bbox, observations, currentIds, at }: Props) {
                 checked={colorMode === 'stage'}
                 onChange={() => setColorMode('stage')}
               />
-              Por etapa
+              {t('Por etapa')}
             </label>
             <label>
               <input
@@ -94,19 +96,19 @@ export function MapPanel({ bbox, observations, currentIds, at }: Props) {
                 checked={colorMode === 'confidence'}
                 onChange={() => setColorMode('confidence')}
               />
-              Por confianza
+              {t('Por confianza')}
             </label>
           </div>
           <button
             type="button"
             className="icon-button"
-            aria-label="Centrar mapa"
+            aria-label={t('Centrar mapa')}
             onClick={() => setReset((value) => value + 1)}
           >
             <Icon name="Focus" />
           </button>
           <select
-            aria-label="Mapa base"
+            aria-label={t('Mapa base')}
             value={base}
             onChange={(event) => {
               setBase(event.target.value as BaseLayer);
@@ -114,12 +116,15 @@ export function MapPanel({ bbox, observations, currentIds, at }: Props) {
             }}
           >
             <option value="nasa">NASA Blue Marble</option>
-            <option value="none">Solo detecciones</option>
+            <option value="none">{t('Solo detecciones')}</option>
           </select>
-          <span className="base-note">Blue Marble es un fondo fijo.</span>
+          {actions ?? <span className="base-note">{t('Blue Marble es un fondo fijo.')}</span>}
         </div>
       </div>
-      <section className="map-stage" aria-label="Detecciones térmicas georreferenciadas de NASA">
+      <section
+        className="map-stage"
+        aria-label={t('Detecciones térmicas georreferenciadas de NASA')}
+      >
         <MapContainer
           id="map"
           center={[54.5, -121.5]}
@@ -132,13 +137,18 @@ export function MapPanel({ bbox, observations, currentIds, at }: Props) {
             <TileLayer
               key={base}
               url={layer.url}
-              attribution={layer.attribution}
+              attribution={t(layer.attribution)}
               maxNativeZoom={layer.maxNativeZoom}
               maxZoom={18}
               eventHandlers={tileEvents}
             />
           )}
-          <ZoomControl position="bottomright" zoomInTitle="Acercar" zoomOutTitle="Alejar" />
+          <ZoomControl
+            key={t('Acercar')}
+            position="bottomright"
+            zoomInTitle={t('Acercar')}
+            zoomOutTitle={t('Alejar')}
+          />
           {observations.map((point) => {
             const fresh = currentIds.has(point.id);
             return (
@@ -151,7 +161,8 @@ export function MapPanel({ bbox, observations, currentIds, at }: Props) {
               >
                 <Popup>
                   <strong>
-                    Detección <Term id="viirs">VIIRS</Term> · {satelliteLabel(point.satellite)}
+                    {`${t('Detección')} `}
+                    <Term id="viirs">VIIRS</Term> · {satelliteLabel(point.satellite)}
                   </strong>
                   <p>
                     {point.acquiredAt.replace('T', ' ').slice(0, 19)} <Term id="utc">UTC</Term>
@@ -160,15 +171,15 @@ export function MapPanel({ bbox, observations, currentIds, at }: Props) {
                     <br />
                     <Term id="frp">FRP</Term>: {point.frp.toFixed(1)} <Term id="mw">MW</Term>
                     <br />
-                    <Term id="confianza">Confianza</Term>:{' '}
-                    {{ l: 'baja', n: 'nominal', h: 'alta' }[point.confidence]}
+                    <Term id="confianza">{t('Confianza')}</Term>:{' '}
+                    {t({ l: 'baja', n: 'nominal', h: 'alta' }[point.confidence])}
                     <br />
                     {dayNightLabel(point.dayNight)} · {processingLabel(point.version)}
                     <br />
-                    <Term id="huella">Huella</Term>: {point.scan} × {point.track} km
+                    <Term id="huella">{t('Huella')}</Term>: {point.scan} × {point.track} km
                   </p>
-                  <small>Huella = tamaño del píxel del sensor.</small>
-                  <small>Anomalía térmica observada; no perímetro.</small>
+                  <small>{t('Huella = tamaño del píxel del sensor.')}</small>
+                  <small>{t('Anomalía térmica observada; no perímetro.')}</small>
                 </Popup>
               </CircleMarker>
             );
@@ -179,37 +190,44 @@ export function MapPanel({ bbox, observations, currentIds, at }: Props) {
           <span data-testid="map-time">
             {at.slice(0, 10)} · {at.slice(11, 16)} UTC
           </span>
-          <small>HORA DE ADQUISICIÓN · UTC</small>
+          <small>{t('HORA DE ADQUISICIÓN · UTC')}</small>
         </div>
         <div className="map-key">
           {colorMode === 'stage' ? (
             <>
               <span>
-                <i className="orange-dot" /> Lectura actual
+                <i className="orange-dot" />
+                {` ${t('Lectura actual')}`}
               </span>
               <span>
-                <i className="old-dot" /> Lecturas anteriores
+                <i className="old-dot" />
+                {` ${t('Lecturas anteriores')}`}
               </span>
             </>
           ) : (
             <>
               <span>
-                <i className="confidence-dot high" /> Alta, borde continuo
+                <i className="confidence-dot high" />
+                {` ${t('Alta, borde continuo')}`}
               </span>
               <span>
-                <i className="confidence-dot nominal" /> Nominal, borde discontinuo
+                <i className="confidence-dot nominal" />
+                {` ${t('Nominal, borde discontinuo')}`}
               </span>
               <span>
-                <i className="confidence-dot low" /> Baja, borde punteado
+                <i className="confidence-dot low" />
+                {` ${t('Baja, borde punteado')}`}
               </span>
             </>
           )}
-          <span>Tamaño = FRP, no área quemada</span>
+          <span>{t('Tamaño = FRP, no área quemada')}</span>
         </div>
         <span className="map-north">N ↑</span>
         {tileError && (
           <p className="map-tile-notice" role="status">
-            No se pudieron cargar algunas imágenes del fondo. Las detecciones siguen disponibles.
+            {t(
+              'No se pudieron cargar algunas imágenes del fondo. Las detecciones siguen disponibles.',
+            )}
           </p>
         )}
       </section>

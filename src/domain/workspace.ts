@@ -8,7 +8,7 @@ import {
   stageFor,
 } from '@/domain/replay';
 
-export type View = 'workspace' | 'sources' | 'debrief';
+export type View = 'workspace' | 'plans' | 'tactical' | 'sources' | 'debrief';
 export interface WorkspaceState {
   session: Session | null;
   view: View;
@@ -50,7 +50,12 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
   const session = state.session;
   switch (action.type) {
     case 'load':
-      return { ...initialWorkspace, session: action.session, notice: action.message ?? null };
+      return {
+        ...initialWorkspace,
+        view: state.view === 'plans' || state.view === 'tactical' ? state.view : 'workspace',
+        session: action.session,
+        notice: action.message ?? null,
+      };
     case 'error':
       return { ...state, error: action.message };
     case 'navigate':

@@ -28,6 +28,7 @@ export const detectionSchema = z.object({
 });
 export type Detection = z.infer<typeof detectionSchema>;
 export const datasetSchema = z.object({
+  userImported: z.boolean().optional(),
   id: z.string(),
   title: z.string(),
   subtitle: z.string(),

@@ -1634,3 +1634,817 @@ dialog.briefing {
   border-left: 2px solid var(--accent);
   padding-left: 6px;
 }
+
+/* Floor plans share the replay palette and controls. */
+.plans-header,
+.plan-panel-heading,
+.plan-board-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.plans-header {
+  padding: 12px 0 24px;
+}
+.plans-header h1 {
+  font-size: clamp(2rem, 4vw, 3.4rem);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  margin: 6px 0 9px;
+}
+.plans-header p:not(.eyebrow),
+.plan-panel-heading p,
+.plan-board-footer small,
+.plan-panel small,
+.plan-empty,
+.plan-save {
+  color: var(--text-muted);
+}
+.plans-actions,
+.dataset-file-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.plan-save {
+  font-size: 13px;
+}
+.plans-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+  gap: 18px;
+  align-items: start;
+}
+.plan-panel {
+  min-width: 0;
+  padding: clamp(14px, 2vw, 22px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.plan-sidebar {
+  display: grid;
+  gap: 14px;
+}
+.plan-panel h2 {
+  font-size: 1.12rem;
+  font-weight: 700;
+}
+.plan-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin: 16px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-raised);
+}
+.plan-toolbar legend,
+.plan-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.plan-tool-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+}
+.plan-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 13px;
+}
+.plan-tool:hover,
+.plan-tool[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.plan-tool[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.plan-tool span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tool-color);
+}
+.plan-editor,
+.plan-elements {
+  --plan-wall: #617886;
+  --plan-access: #247995;
+  --plan-egress: #25824c;
+  --plan-hazard: #c24d20;
+  --plan-meeting: #865cb0;
+  --plan-resource: #8e6b22;
+}
+[data-theme="dark"] :is(.plan-editor, .plan-elements) {
+  --plan-wall: #a7bcc8;
+  --plan-access: #74cce8;
+  --plan-egress: #9bd8aa;
+  --plan-hazard: #ff986a;
+  --plan-meeting: #c9a3f4;
+  --plan-resource: #e8c784;
+}
+[data-kind="room"],
+[data-kind="wall"] {
+  --tool-color: var(--plan-wall);
+}
+[data-kind="entry"],
+[data-kind="ingress"] {
+  --tool-color: var(--plan-access);
+}
+[data-kind="exit"],
+[data-kind="egress"] {
+  --tool-color: var(--plan-egress);
+}
+[data-kind="hazard"] {
+  --tool-color: var(--plan-hazard);
+}
+[data-kind="meeting"] {
+  --tool-color: var(--plan-meeting);
+}
+[data-kind="resource"] {
+  --tool-color: var(--plan-resource);
+}
+.plan-label {
+  display: block;
+  margin: 10px 0;
+}
+.plan-label :is(input, select, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 400;
+}
+.plan-label textarea {
+  resize: vertical;
+}
+.plan-board {
+  display: block;
+  width: 100%;
+  height: auto;
+  outline-offset: 4px;
+  background: var(--map-bg);
+  border-radius: 8px;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+.plan-board-footer {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.plan-board-footer small {
+  display: block;
+}
+.plan-drawing,
+.plan-draft {
+  pointer-events: none;
+}
+.plan-drawing :is(rect, polyline) {
+  stroke: var(--tool-color);
+  stroke-width: 3;
+  fill: none;
+}
+.plan-drawing rect {
+  fill: var(--surface-raised);
+}
+.plan-drawing circle,
+.plan-draft circle {
+  fill: var(--tool-color);
+}
+.plan-drawing text {
+  fill: var(--text);
+  stroke: var(--surface);
+  stroke-width: 4px;
+  paint-order: stroke;
+  font-size: 14px;
+  font-weight: 650;
+}
+.plan-draft polyline {
+  fill: none;
+  stroke: var(--tool-color);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.plan-cursor {
+  fill: none;
+  stroke: var(--focus);
+  stroke-width: 2;
+  visibility: hidden;
+}
+.plan-board:focus-visible .plan-cursor {
+  visibility: visible;
+}
+.plan-elements {
+  list-style: none;
+  max-height: 250px;
+  overflow: auto;
+  margin-top: 8px;
+}
+.plan-elements li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+.plan-elements li span {
+  border-left: 3px solid var(--tool-color);
+  padding-left: 8px;
+  overflow-wrap: anywhere;
+}
+.plan-elements small {
+  display: block;
+}
+.plan-empty {
+  margin-top: 8px;
+}
+.dataset-files {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+.dataset-file-actions .plan-label {
+  max-width: 100%;
+}
+
+@media (max-width: 860px) {
+  .plans-layout {
+    grid-template-columns: 1fr;
+  }
+  .plan-sidebar {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  }
+  .topbar nav {
+    flex-wrap: wrap;
+  }
+  .topbar .nav-tab {
+    white-space: nowrap;
+    padding-inline: 8px;
+  }
+}
+
+.plan-toolbar fieldset,
+.plan-sidebar,
+.plan-tool-list,
+.tactical-layout > * {
+  min-width: 0;
+}
+.plan-tool {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.tactical-cases,
+.tactical-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 14px;
+}
+.tactical-cases {
+  margin-bottom: 16px;
+}
+.tactical-cases .plan-label {
+  flex: 1 1 180px;
+  min-width: 0;
+  margin: 0;
+}
+.tactical-search .plan-label {
+  flex: 1 1 210px;
+  min-width: 0;
+  margin: 0;
+}
+.tactical-search {
+  margin-block: 12px;
+}
+.tactical-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(290px, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.tactical-map-tools {
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-raised);
+}
+.tactical-layer {
+  max-width: 280px;
+}
+.tactical-map {
+  height: clamp(320px, 54vh, 640px);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.tactical-map .leaflet-container {
+  height: 100%;
+  background-color: var(--map-bg);
+  background-image:
+    linear-gradient(var(--map-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--map-grid) 1px, transparent 1px);
+  background-size: 30px 30px;
+  isolation: isolate;
+}
+.tactical-elements-title {
+  margin-top: 16px;
+  font-weight: 700;
+}
+.tactical-results,
+.tactical-log {
+  list-style: none;
+  margin-block: 10px;
+}
+.tactical-results li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 5px;
+  overflow-wrap: anywhere;
+}
+.tactical-event {
+  padding: 8px 12px 12px;
+  margin: 12px 0;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.tactical-event legend {
+  font-size: 13px;
+  font-weight: 650;
+  padding-inline: 4px;
+}
+.tactical-brief {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+.tactical-brief dt {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.tactical-brief dd,
+.tactical-log li,
+.tactical-detail {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tactical-log li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.tactical-detail {
+  margin-block: 8px;
+}
+.tactical-plan-preview {
+  margin: 12px 0;
+  cursor: default;
+}
+
+@media (max-width: 860px) {
+  .tactical-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tactical-layout .plan-sidebar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 540px) {
+  .topbar nav {
+    gap: 5px;
+  }
+  .topbar .nav-tab {
+    flex: 0 1 auto;
+    font-size: 13px;
+  }
+  .plans-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.language-select {
+  min-height: 38px;
+  max-width: 110px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+.tactical-flow,
+.tactical-flow ol {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tactical-flow {
+  justify-content: space-between;
+  padding: 0 0 15px;
+}
+.tactical-flow ol {
+  list-style: none;
+}
+.tactical-flow li {
+  color: var(--text-muted);
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.tactical-flow li[aria-current="step"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 650;
+}
+@media (max-width: 860px) {
+  .tactical-layout:is([data-phase="run"], [data-phase="review"]) .plan-sidebar {
+    grid-row: 1;
+  }
+}
+@media (max-width: 540px) {
+  .topbar {
+    column-gap: 8px;
+  }
+  .topbar-tools {
+    gap: 6px;
+  }
+  .language-select {
+    max-width: 96px;
+  }
+}
+
+.academy-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 10px;
+  margin-top: 14px;
+  list-style: none;
+}
+.academy-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.academy-list small {
+  display: block;
+  color: var(--text-muted);
+}
+.ai-scenario {
+  margin-bottom: 16px;
+}
+.ai-scenario summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.ai-scenario > p {
+  color: var(--text-muted);
+  margin-top: 8px;
+}
+.ai-scenario-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 8px 14px;
+}
+.ai-scenario :where(form) button {
+  margin-top: 10px;
+}
+.ai-scenario-preview {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 12px;
+  overflow-wrap: anywhere;
+}
+.ai-scenario-preview ol {
+  list-style: decimal;
+  margin: 10px 0 10px 1.4rem;
+}
+.ai-scenario-preview li {
+  margin-bottom: 7px;
+}
+.ai-scenario-preview button {
+  margin-top: 8px;
+}
+
+.project-credit {
+  font-weight: 650;
+  color: var(--text);
+}
+.command-cases {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  column-gap: 14px;
+  row-gap: 8px;
+  margin: 0 0 16px;
+}
+.command-cases .plan-label {
+  margin: 0;
+  flex: 1 1 230px;
+}
+.command-cases :is(small, .form-help) {
+  flex-basis: 100%;
+}
+.command-ai {
+  margin: 16px 0;
+  padding: 12px;
+}
+.command-ai summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.command-ai > p {
+  margin: 8px 0;
+  color: var(--text-muted);
+}
+.command-ai-response {
+  margin: 10px 0;
+  padding: 10px;
+  background: var(--surface-raised);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.command-ai-response p {
+  margin: 6px 0;
+  white-space: pre-wrap;
+}
+
+.incident-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.incident-stages {
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.incident-stages [aria-current] {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.incident-events {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0 6px 0 0;
+  max-height: 305px;
+  overflow: auto;
+}
+.incident-events li {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.incident-events small {
+  display: block;
+}
+.incident-answer {
+  margin-top: 15px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.incident-answer li {
+  margin: 8px 0;
+}
+.incident-import {
+  max-width: 320px;
+}
+@media (max-width: 800px) {
+  .incident-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Compact workbench controls and expandable drawing areas. */
+.workspace-disclosure {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.workspace-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+.workspace-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.workspace-disclosure > summary::after {
+  content: "";
+  flex: 0 0 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  margin-left: auto;
+}
+.workspace-disclosure[open] > summary::after {
+  transform: rotate(225deg);
+}
+.workspace-disclosure-count {
+  min-width: 20px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  text-align: center;
+}
+.workspace-disclosure-body {
+  padding: 0 12px 12px;
+}
+.workspace-disclosure-body :first-child:is(.plan-label, .tactical-search) {
+  margin-top: 3px;
+}
+.workspace-disclosure.plan-panel {
+  padding: 0;
+}
+
+.studio-view .plans-header {
+  padding: 4px 0 14px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.studio-view .plans-header h1 {
+  font-size: clamp(24px, 3vw, 36px);
+}
+.studio-view .plans-header p {
+  font-size: 13px;
+}
+.studio-view .plan-editor {
+  padding: 12px;
+}
+.studio-view .plan-sidebar {
+  gap: 9px;
+}
+.studio-view .plan-toolbar {
+  margin: 10px 0;
+  padding: 7px 9px;
+}
+.studio-view .plan-board {
+  margin: 0;
+  border-radius: 0;
+  max-width: none;
+}
+.studio-view .tactical-map {
+  height: clamp(360px, 59dvh, 730px);
+}
+.studio-view .tactical-map-tools {
+  margin: 9px 0;
+  padding: 7px 9px;
+}
+.studio-view .tactical-map-tools .form-help {
+  margin: 6px 0 0;
+}
+.studio-view .tactical-map-tools .workspace-disclosure {
+  margin-top: 7px;
+}
+.studio-view .tactical-map-panel > .workspace-disclosure {
+  margin-top: 8px;
+}
+.studio-view .tactical-cases {
+  padding: 8px 12px;
+  margin-bottom: 10px;
+}
+.tactical-new-case {
+  flex: 0 1 520px;
+}
+.canvas-options {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+.canvas-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.canvas-viewport {
+  max-height: 74dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--map-bg);
+}
+.studio-layout[data-expanded="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.studio-layout[data-expanded="true"] > :is(.plan-sidebar, .command-panel) {
+  display: none;
+}
+.studio-layout[data-expanded="true"] .tactical-map,
+.studio-layout[data-expanded="true"] .map-stage {
+  height: clamp(360px, 72dvh, 950px);
+}
+.studio-layout[data-expanded="true"] .canvas-viewport {
+  max-height: 85dvh;
+}
+
+.command-cases {
+  display: grid;
+  grid-template-columns: minmax(170px, 290px) auto minmax(145px, 1fr);
+  justify-items: start;
+  align-items: center;
+  gap: 7px 10px;
+  padding: 9px 13px;
+  margin-bottom: 12px;
+}
+.command-cases > .plan-label {
+  width: 100%;
+}
+.command-cases > .plan-label select {
+  max-width: none;
+  margin-top: 3px;
+  padding-block: 5px;
+}
+.command-cases > .plans-actions {
+  align-self: end;
+}
+.command-cases > .plans-actions .button-primary {
+  width: auto;
+  padding: 7px 13px;
+}
+.command-cases > :is(small, .form-help) {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.command-data-menu :where(.workspace-disclosure-body) .button-secondary {
+  margin: 4px 5px 0 0;
+}
+.command-data-menu input {
+  max-width: 100%;
+}
+.map-toolbar .workspace-expand,
+.studio-view .workspace-expand {
+  padding: 6px 9px;
+}
+.command-panel > .workspace-disclosure .unknown-list {
+  margin: 0;
+}
+
+@media (min-width: 1000px) {
+  .studio-view .plans-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 260px);
+  }
+  .studio-view .tactical-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(255px, 305px);
+  }
+  .studio-view .studio-layout[data-expanded="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workspace-grid {
+    gap: 14px;
+    grid-template-columns: minmax(0, 1fr) minmax(285px, 340px);
+  }
+  .workspace-grid[data-expanded="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .command-cases {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .command-data-menu {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .studio-view .tactical-map {
+    height: 54dvh;
+    min-height: 320px;
+  }
+}

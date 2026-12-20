@@ -8,6 +8,7 @@ import {
   useMapEvents,
 } from 'react-leaflet';
 import { type Bbox, bboxSchema } from '@/domain/models';
+import { t } from '@/lib/i18n';
 
 const gibs =
   'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg';
@@ -84,7 +85,7 @@ export function BboxPicker({ value, onChange }: Props) {
   return (
     <div className="bbox-picker">
       <p className="form-help" role="status">
-        {hint}
+        {t(hint)}
       </p>
       <MapContainer
         id="bbox-map"

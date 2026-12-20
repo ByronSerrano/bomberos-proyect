@@ -153,3 +153,56 @@ Las posiciones se distribuyen al cliente con el snapshot completo: bloquear etap
 - [Plan de migración a React/TSX](docs/react-migration.md)
 
 Agradecimiento a NASA FIRMS, parte de NASA ESDIS, por los datos de detecciones térmicas. Este proyecto es independiente y no está avalado por NASA. La evaluación del ejercicio no es un protocolo validado para dirigir emergencias reales.
+
+## Mesa táctica y croquis
+
+En **Mesa táctica**, selecciona una plantilla o crea un escenario en blanco. Busca una zona,
+introduce coordenadas o selecciona un punto del mapa. Añade fichas, recorridos y perímetros.
+La búsqueda en línea usa Nominatim y se inicia al pulsar **Buscar**. Puedes cambiar el proveedor
+compatible con Nominatim mediante `GEOCODING_SEARCH_URL` en el servidor local.
+
+En la ficha del escenario puedes registrar objetivos, recursos, roles y restricciones, y vincular
+un croquis. También puedes iniciar el escenario directamente desde **Croquis 2D**. Añade eventos al
+cronograma, inicia el ejercicio y registra una decisión razonada por evento. La revisión posterior
+permite anotar mejoras y exportar el escenario, el historial y el croquis. Los escenarios y croquis
+se guardan en el navegador. Las plantillas de la mesa táctica son ejercicios ficticios.
+
+En **Fuentes y datos** puedes importar un dataset JSON de Disaster Replay o las observaciones de
+un debrief exportado. La importación valida la estructura y marca su procedencia como importada.
+
+El selector **Español / English** cambia la interfaz y las plantillas incluidas sin reiniciar
+el ejercicio. La preferencia se guarda en el navegador. Los datos externos y las decisiones
+redactadas por los participantes conservan su idioma de origen.
+
+### Casos adicionales y borradores con IA
+
+En **Fuentes y datos** se pueden cargar otros sectores de la muestra pública de NASA FIRMS
+del 12 de julio de 2023. Estos casos se descargan cuando se solicitan y no requieren clave
+de NASA. Para otras fechas, usa la consulta FIRMS con tu propia clave o importa un dataset JSON.
+
+En **Mesa táctica**, abre **Generar escenario con mi clave de IA**. Elige el tipo de escenario,
+indica qué quieres practicar e introduce una clave de la API de OpenAI y un modelo compatible
+con respuestas estructuradas. El servidor local reenvía la clave únicamente a OpenAI durante
+esa solicitud. La aplicación no persiste la clave ni la incluye en el escenario o las exportaciones.
+El consumo se factura al proyecto de la clave. Puedes revisar y convertir el borrador ficticio
+en un escenario editable. Los ejercicios manuales, el mapa y la revisión posterior funcionan sin IA.
+
+Desde **Sala de mando** puedes cambiar directamente entre los casos incluidos y los sectores de
+NASA FIRMS. Cambiar de caso inicia un replay nuevo. El **facilitador de IA** puede plantear un dilema
+a partir de las observaciones visibles y comentar una respuesta escrita en lenguaje natural.
+Si encuentra una opción disponible que coincide con la respuesta, la propone. El participante
+elige si la aplica y confirma el turno. La clave se mantiene en el campo de la sesión hasta cerrar
+el panel o salir de Sala de mando.
+
+### Sismos y otros incidentes
+
+En **Sala de mando**, **Manabí 2016 · Sismo** carga la consulta regional de USGS
+del 16 al 19 de abril de 2016 (UTC), con magnitud mínima de 4 y un área rectangular.
+La secuencia usa las horas de los eventos en el catálogo; no reconstruye cuándo se publicaron
+los reportes ni estima daños.
+
+**Descargar plantilla de incidentes** proporciona un ejemplo ficticio del formato
+`disaster-replay-incidents-v1`. Usa **Importar incidentes JSON** para cargar registros fechados,
+con una fuente y coordenadas opcionales por evento. Los tipos admitidos son `sismo`,
+`inundacion`, `deslizamiento`, `volcan`, `tormenta`, `incendio` y `otro`. El replay ordena
+los registros, los revela por etapas y guarda las decisiones escritas en el debrief exportable.

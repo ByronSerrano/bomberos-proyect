@@ -7,6 +7,7 @@ import {
   type Shortfall,
   trainingScore,
 } from '@/domain/replay';
+import { t } from '@/lib/i18n';
 
 export const resourceInfo: Record<
   ResourceKind,
@@ -41,12 +42,12 @@ export const unknowns = [
 ] as const;
 export function resourceAmount(kind: ResourceKind, amount: number): string {
   const info = resourceInfo[kind];
-  return `${amount} ${amount === 1 ? info.singular : info.plural}`;
+  return `${amount} ${t(amount === 1 ? info.singular : info.plural)}`;
 }
 export function holdLabel(hold: number): string {
-  if (hold <= 1) return 'esta etapa';
-  if (hold === 2) return 'esta etapa y la siguiente';
-  return `${hold} etapas`;
+  if (hold <= 1) return t('esta etapa');
+  if (hold === 2) return t('esta etapa y la siguiente');
+  return t(`${hold} etapas`);
 }
 export function costLabel(choice: Choice): string {
   const parts = (Object.keys(capacity) as ResourceKind[])
@@ -54,14 +55,14 @@ export function costLabel(choice: Choice): string {
     .map((key) => resourceAmount(key, choice.cost[key] ?? 0));
   return parts.length
     ? `${parts.join(' · ')} · ${holdLabel(choice.hold)}`
-    : 'Sin asignación de recursos';
+    : t('Sin asignación de recursos');
 }
 export function shortfallLabel(gaps: Shortfall[]): string {
   return gaps
     .map((gap) => {
       const noun = gap.need === 1 ? resourceInfo[gap.kind].singular : resourceInfo[gap.kind].plural;
       const libres = gap.have === 1 ? 'libre' : 'libres';
-      return `Necesitas ${gap.need} ${noun}; hay ${gap.have} ${libres}`;
+      return t(`Necesitas ${gap.need} ${noun}; hay ${gap.have} ${libres}`);
     })
     .join('. ');
 }
@@ -81,7 +82,7 @@ export function processingLabel(version: string): string {
   return version;
 }
 export function dayNightLabel(value: 'D' | 'N'): string {
-  return value === 'D' ? 'Día' : 'Noche';
+  return t(value === 'D' ? 'Día' : 'Noche');
 }
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'No se pudo completar la operación.';
@@ -118,12 +119,15 @@ export function exportReport(session: Session): void {
     dataset: session.dataset,
     decisions: session.history,
   };
+  downloadJson(`disaster-replay-${session.dataset.id}.json`, report);
+}
+export function downloadJson(filename: string, data: unknown) {
   const url = URL.createObjectURL(
-    new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }),
+    new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
   );
   const link = document.createElement('a');
   link.href = url;
-  link.download = `disaster-replay-${session.dataset.id}.json`;
+  link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

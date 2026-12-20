@@ -9,7 +9,12 @@ const server = Bun.serve({
   hostname: '127.0.0.1',
   port,
   maxRequestBodySize: 4096,
-  fetch: createHandler({ mapKey: config.FIRMS_MAP_KEY, webPort: config.WEB_PORT, production }),
+  fetch: createHandler({
+    mapKey: config.FIRMS_MAP_KEY,
+    webPort: config.WEB_PORT,
+    production,
+    geocodingUrl: config.GEOCODING_SEARCH_URL,
+  }),
 });
 console.info(`Disaster Replay ${production ? 'app' : 'API'}: http://127.0.0.1:${server.port}`);
 console.info(

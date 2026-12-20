@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { View } from '@/domain/workspace';
+import { type Language, t } from '@/lib/i18n';
 import { Icon, type IconName } from '@/ui/Icon';
 import type { Theme } from '@/ui/theme';
 
@@ -8,6 +9,8 @@ interface Props {
   ready: boolean;
   completed: boolean;
   theme: Theme;
+  language: Language;
+  onLanguage: (language: Language) => void;
   onNavigate: (view: View) => void;
   onBriefing: () => void;
   onToggleTheme: () => void;
@@ -15,6 +18,8 @@ interface Props {
 }
 const tabs: { view: View; label: string; icon: IconName }[] = [
   { view: 'workspace', label: 'Sala de mando', icon: 'Compass' },
+  { view: 'tactical', label: 'Mesa táctica', icon: 'Focus' },
+  { view: 'plans', label: 'Croquis 2D', icon: 'MapPin' },
   { view: 'sources', label: 'Fuentes y datos', icon: 'Database' },
 ];
 export function Layout({
@@ -22,6 +27,8 @@ export function Layout({
   ready,
   completed,
   theme,
+  language,
+  onLanguage,
   onNavigate,
   onBriefing,
   onToggleTheme,
@@ -30,21 +37,31 @@ export function Layout({
   return (
     <>
       <a className="skip-link" href="#main-content">
-        Saltar al contenido
+        {t('Saltar al contenido')}
       </a>
       <header className="topbar">
-        <a className="brand" href="/" aria-label="Disaster Replay, inicio">
+        <a
+          className="brand"
+          href="/"
+          aria-label={t('Disaster Replay, inicio')}
+          onClick={(event) => {
+            if (!ready || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            onNavigate('workspace');
+          }}
+        >
           <span className="brand-symbol">
             <Icon name="Flame" />
           </span>
           <span>
             disaster<span className="brand-rest">replay</span>
-            <small>OBSERVAR. DECIDIR. APRENDER.</small>
+            <small>{t('OBSERVAR. DECIDIR. APRENDER.')}</small>
           </span>
         </a>
-        <nav aria-label="Secciones">
+        <nav aria-label={t('Secciones')}>
           <button type="button" className="nav-tab briefing-tab" onClick={onBriefing}>
-            <Icon name="BookOpen" /> <span className="max-[540px]:sr-only">Cómo funciona</span>
+            <Icon name="BookOpen" />{' '}
+            <span className="max-[540px]:sr-only">{t('Cómo funciona')}</span>
           </button>
           {tabs.map((tab) => (
             <button
@@ -52,10 +69,10 @@ export function Layout({
               type="button"
               className={`nav-tab ${view === tab.view ? 'active' : ''}`}
               aria-current={view === tab.view ? 'page' : undefined}
-              disabled={!ready}
+              disabled={!ready && tab.view !== 'plans' && tab.view !== 'tactical'}
               onClick={() => onNavigate(tab.view)}
             >
-              <Icon name={tab.icon} /> {tab.label}
+              <Icon name={tab.icon} /> {t(tab.label)}
             </button>
           ))}
           {completed && (
@@ -71,6 +88,19 @@ export function Layout({
           )}
         </nav>
         <div className="topbar-tools">
+          <select
+            className="language-select"
+            aria-label={t('Selector de idioma')}
+            value={language}
+            onChange={(event) => onLanguage(event.target.value === 'en' ? 'en' : 'es')}
+          >
+            <option value="es" lang="es">
+              Español
+            </option>
+            <option value="en" lang="en">
+              English
+            </option>
+          </select>
           <button
             type="button"
             className="theme-switch"
@@ -79,11 +109,12 @@ export function Layout({
           >
             <Icon name={theme === 'dark' ? 'Moon' : 'Sun'} />
             <span className="max-[540px]:sr-only">
-              {theme === 'dark' ? 'Tema oscuro' : 'Tema claro'}
+              {theme === 'dark' ? t('Tema oscuro') : t('Tema claro')}
             </span>
           </button>
           <span className="local-tag">
-            <i /> ENTORNO LOCAL
+            <i />
+            {` ${t('ENTORNO LOCAL')}`}
           </span>
         </div>
       </header>
@@ -92,8 +123,9 @@ export function Layout({
       </main>
       <footer className="page-footer">
         <span>NASA FIRMS · EONET · GIBS</span>
-        <span>Observaciones reales · recursos y evaluación didácticos</span>
+        <span>{t('Observaciones reales · recursos y evaluación didácticos')}</span>
         <span>Disaster Replay / v0.2</span>
+        <span className="project-credit">Byron Serrano · Johannes Carofilis — Kriuu</span>
       </footer>
     </>
   );

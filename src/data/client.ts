@@ -26,6 +26,11 @@ export async function requestJson(path: string, options: RequestInit = {}): Prom
   }
   return body;
 }
+export async function loadAcademyCase(id: string, signal: AbortSignal): Promise<Dataset> {
+  return datasetSchema.parse(
+    await requestJson(`/api/academy?case=${encodeURIComponent(id)}`, { signal }),
+  );
+}
 export async function loadEvents() {
   return eonetResponseSchema.parse(await requestJson('/api/events')).events;
 }

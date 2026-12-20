@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { academyCases } from '@/data/academy';
 import { loadSample, requestJson } from '@/data/client';
 import {
   bboxSchema,
@@ -9,7 +10,8 @@ import {
   firmsSourceLabels,
   type NaturalEvent,
 } from '@/domain/models';
-import { errorMessage, eventLocation } from '@/lib/presentation';
+import { getLanguage, t } from '@/lib/i18n';
+import { downloadJson, errorMessage, eventLocation } from '@/lib/presentation';
 import { BboxPicker } from '@/ui/BboxPicker';
 import { Icon } from '@/ui/Icon';
 import { Term } from '@/ui/Term';
@@ -18,9 +20,10 @@ interface Props {
   dataset: Dataset;
   onDataset: (dataset: Dataset, message?: string) => void;
   onBack: () => void;
+  onExercise: () => void;
 }
 type FieldName = 'bbox' | 'date' | 'days' | 'source';
-export function Sources({ dataset, onDataset, onBack }: Props) {
+export function Sources({ dataset, onDataset, onBack, onExercise }: Props) {
   const [bbox, setBbox] = useState(() => dataset.bbox.join(','));
   const [date, setDate] = useState(() =>
     new Date(Date.now() - 4 * 86400000).toISOString().slice(0, 10),
@@ -30,6 +33,7 @@ export function Sources({ dataset, onDataset, onBack }: Props) {
   const [health, setHealth] = useState('Comprobando servidor local…');
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
+  const [fileStatus, setFileStatus] = useState('');
   const [events, setEvents] = useState<NaturalEvent[]>([]);
   const [eventStatus, setEventStatus] = useState(
     'Consulta el catálogo para explorar eventos reales. El caso local funciona sin conexión.',
@@ -71,7 +75,7 @@ export function Sources({ dataset, onDataset, onBack }: Props) {
     window.addEventListener('hashchange', revealLayers);
     return () => window.removeEventListener('hashchange', revealLayers);
   }, []);
-  async function startDataset(sample: boolean) {
+  async function startDataset(sample: boolean, academyId?: string) {
     if (pending.current) return;
     const controller = new AbortController();
     pending.current = controller;
@@ -81,23 +85,27 @@ export function Sources({ dataset, onDataset, onBack }: Props) {
     );
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]);
-      const next = sample
-        ? await loadSample(signal)
-        : datasetSchema.parse(
-            await requestJson('/api/firms', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              signal,
-              body: JSON.stringify(
-                firmsQuerySchema.parse({
-                  bbox: bbox.split(',').map(Number),
-                  date,
-                  days: Number(days),
-                  source,
-                }),
-              ),
-            }),
-          );
+      const next = academyId
+        ? datasetSchema.parse(
+            await requestJson(`/api/academy?case=${encodeURIComponent(academyId)}`, { signal }),
+          )
+        : sample
+          ? await loadSample(signal)
+          : datasetSchema.parse(
+              await requestJson('/api/firms', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                signal,
+                body: JSON.stringify(
+                  firmsQuerySchema.parse({
+                    bbox: bbox.split(',').map(Number),
+                    date,
+                    days: Number(days),
+                    source,
+                  }),
+                ),
+              }),
+            );
       if (!controller.signal.aborted)
         onDataset(next, sample ? undefined : `Nuevo replay cargado: ${next.subtitle}`);
     } catch (error) {
@@ -174,61 +182,83 @@ export function Sources({ dataset, onDataset, onBack }: Props) {
     );
     formRef.current?.querySelector('input')?.focus();
   }
+  async function importDataset(file: File) {
+    setFileStatus('Validando el archivo…');
+    try {
+      if (file.size > 12 * 1024 * 1024) throw new Error('El archivo supera los 12 MB.');
+      const content: unknown = JSON.parse(await file.text());
+      const candidate =
+        content && typeof content === 'object' && 'dataset' in content ? content.dataset : content;
+      const parsed = datasetSchema.safeParse(candidate);
+      if (!parsed.success)
+        throw new Error('El archivo debe ser un dataset o debrief JSON de Disaster Replay.');
+      if (!parsed.data.observations.length)
+        throw new Error('El archivo no contiene observaciones.');
+      onDataset({ ...parsed.data, userImported: true }, `Caso importado: ${parsed.data.title}`);
+    } catch (error) {
+      setFileStatus(
+        error instanceof SyntaxError ? 'El archivo no contiene JSON válido.' : errorMessage(error),
+      );
+    }
+  }
   return (
     <>
       <section className="intro-row">
         <div>
-          <p className="eyebrow">EVIDENCIA Y PROCEDENCIA</p>
-          <h1>Conoce los datos detrás del replay.</h1>
+          <p className="eyebrow">{t('EVIDENCIA Y PROCEDENCIA')}</p>
+          <h1>{t('Conoce los datos detrás del replay.')}</h1>
           <p className="intro-description">
-            Un caso reproducible y consultas directas a servicios oficiales de NASA.
+            {t('Un caso reproducible y consultas directas a servicios oficiales de NASA.')}
           </p>
         </div>
         <button type="button" className="button-secondary" onClick={onBack}>
-          <Icon name="ChevronLeft" /> Volver al ejercicio
+          <Icon name="ChevronLeft" />
+          {` ${t('Volver al ejercicio')}`}
         </button>
       </section>
       <div className="sources-grid">
         <section className="source-card">
           <div className="section-label">
             <h2>
-              <Icon name="Database" /> Dataset del ejercicio actual
+              <Icon name="Database" />
+              {` ${t('Dataset del ejercicio actual')}`}
             </h2>
-            <span className="small-tag">REAL</span>
+            <span className="small-tag">{dataset.userImported ? t('IMPORTADO') : 'NASA'}</span>
           </div>
-          <h3>{dataset.title}</h3>
-          <p>{dataset.subtitle}</p>
+          <h3>{t(dataset.title)}</h3>
+          <p>{t(dataset.subtitle)}</p>
           <dl className="provenance">
             <div>
-              <dt>Observaciones del sector</dt>
+              <dt>{t('Observaciones del sector')}</dt>
               <dd>{dataset.observations.length}</dd>
             </div>
             <div>
-              <dt>Filas en la fuente completa</dt>
-              <dd>{dataset.sourceRows.toLocaleString('es')}</dd>
+              <dt>{t('Filas en la fuente completa')}</dt>
+              <dd>{dataset.sourceRows.toLocaleString(getLanguage())}</dd>
             </div>
             <div>
-              <dt>Filas inválidas / duplicadas</dt>
+              <dt>{t('Filas inválidas / duplicadas')}</dt>
               <dd>
                 {dataset.rejectedRows} / {dataset.duplicatesRemoved}
               </dd>
             </div>
             <div>
-              <dt>Descargado</dt>
+              <dt>{t('Descargado')}</dt>
               <dd>{dataset.retrievedAt.replace('T', ' ').slice(0, 19)} UTC</dd>
             </div>
             <div>
-              <dt>Área oeste, sur, este, norte</dt>
+              <dt>{t('Área oeste, sur, este, norte')}</dt>
               <dd>{dataset.bbox.join(', ')}</dd>
             </div>
           </dl>
           <details>
-            <summary>Huella SHA-256 del CSV original</summary>
+            <summary>{t('Huella SHA-256 del CSV original')}</summary>
             <code className="hash">{dataset.sourceSha256}</code>
           </details>
           <div className="flex flex-wrap gap-3 mt-5">
             <a className="text-link" href={dataset.sourceUrl} target="_blank" rel="noreferrer">
-              Fuente original <Icon name="ExternalLink" />
+              {`${t('Fuente original')} `}
+              <Icon name="ExternalLink" />
             </a>
             <a
               className="text-link"
@@ -236,7 +266,8 @@ export function Sources({ dataset, onDataset, onBack }: Props) {
               target="_blank"
               rel="noreferrer"
             >
-              Documentación NASA <Icon name="ExternalLink" />
+              {dataset.userImported ? t('Documentación declarada') : t('Documentación NASA')}{' '}
+              <Icon name="ExternalLink" />
             </a>
           </div>
           <button
@@ -245,28 +276,125 @@ export function Sources({ dataset, onDataset, onBack }: Props) {
             disabled={busy}
             onClick={() => void startDataset(true)}
           >
-            <Icon name="RotateCcw" /> Cargar el caso reproducible
+            <Icon name="RotateCcw" />
+            {` ${t('Cargar el caso reproducible')}`}
+          </button>
+          <button className="button-secondary mt-5 ml-2" type="button" onClick={onExercise}>
+            <Icon name="Focus" />
+            {` ${t('Crear ejercicio en esta zona')}`}
           </button>
           <p className="source-caption">
-            La selección inicial es un sector geográfico de Columbia Británica. No se atribuyen
-            todas sus detecciones a un único incendio.
+            {t(
+              'La selección inicial es un sector geográfico de Columbia Británica. No se atribuyen todas sus detecciones a un único incendio.',
+            )}
+          </p>
+        </section>
+        <section className="source-card source-wide academy-catalog">
+          <div className="section-label">
+            <h2>
+              <Icon name="Satellite" /> {t('Casos adicionales de NASA FIRMS')}
+            </h2>
+          </div>
+          <p>
+            {t(
+              'Sectores de la muestra pública del 12 de julio de 2023. Requieren internet y se cargan sin clave de NASA.',
+            )}
+          </p>
+          <ul className="academy-list">
+            {academyCases.map(({ id, title, subtitle }) => (
+              <li key={id}>
+                <div>
+                  <strong>{t(title)}</strong>
+                  <small>{t(subtitle)}</small>
+                </div>
+                <button
+                  className="button-secondary"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void startDataset(false, id)}
+                  aria-label={t(`Cargar caso de ${title}`)}
+                >
+                  {t('Cargar caso')}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {status && (
+            <p className="form-help" role="status">
+              {t(status)}
+            </p>
+          )}
+        </section>
+        <section className="source-card dataset-files">
+          <div className="section-label">
+            <h2>
+              <Icon name="Database" />
+              {` ${t('Archivos de ejercicios')}`}
+            </h2>
+          </div>
+          <p>
+            {t(
+              'Importa un dataset o un debrief JSON de Disaster Replay para iniciar un ejercicio con sus observaciones.',
+            )}
+          </p>
+          <div className="dataset-file-actions">
+            <label className="plan-label">
+              {t('Importar dataset o debrief')}
+              <input
+                type="file"
+                accept=".json,application/json"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (file) void importDataset(file);
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={() => downloadJson(`dataset-${dataset.id}.json`, dataset)}
+            >
+              <Icon name="Download" />
+              {` ${t('Exportar dataset actual')}`}
+            </button>
+          </div>
+          {fileStatus && (
+            <p className="form-help" role="status">
+              {t(fileStatus)}
+            </p>
+          )}
+          <p className="source-caption">
+            {t(
+              'La importación valida el formato. Puedes revisar la procedencia declarada en la ficha del dataset.',
+            )}
           </p>
         </section>
         <section className="source-card">
           <div className="section-label">
             <h2>
-              <Icon name="Satellite" /> Consultar NASA FIRMS
+              <Icon name="Satellite" />
+              {` ${t('Consultar NASA FIRMS')}`}
             </h2>
             <span className="small-tag muted-tag">API</span>
           </div>
-          <p>Selecciona un área y fechas para construir un nuevo replay con observaciones VIIRS.</p>
+          <p>
+            {t(
+              'Selecciona un área y fechas para construir un nuevo replay con observaciones VIIRS.',
+            )}
+          </p>
           <div className="form-help" role="status">
-            {health}
+            {t(health)}
           </div>
-          <form ref={formRef} onSubmit={submit} aria-label="Consulta NASA FIRMS" aria-busy={busy}>
+          <form
+            ref={formRef}
+            onSubmit={submit}
+            aria-label={t('Consulta NASA FIRMS')}
+            aria-busy={busy}
+          >
             <fieldset disabled={busy}>
               <label>
-                Área oeste, sur, este, norte
+                {t('Área oeste, sur, este, norte')}
                 <input
                   id="firms-bbox"
                   name="bbox"
@@ -279,18 +407,19 @@ export function Sources({ dataset, onDataset, onBack }: Props) {
                 />
               </label>
               <p id="bbox-help" className="form-help">
-                Área del ejercicio actual. Máximo 10° por lado. No equivale a un límite
-                administrativo.
+                {t(
+                  'Área del ejercicio actual. Máximo 10° por lado. No equivale a un límite administrativo.',
+                )}
               </p>
               {fieldErrors.bbox && (
                 <p id="bbox-error" className="field-error">
-                  {fieldErrors.bbox}
+                  {t(fieldErrors.bbox)}
                 </p>
               )}
               <BboxPicker value={bbox} onChange={setBbox} />
               <div className="form-row">
                 <label>
-                  Fecha inicial UTC
+                  {t('Fecha inicial UTC')}
                   <input
                     id="firms-date"
                     type="date"
@@ -304,7 +433,7 @@ export function Sources({ dataset, onDataset, onBack }: Props) {
                   />
                 </label>
                 <label>
-                  Días
+                  {t('Días')}
                   <select
                     id="firms-days"
                     name="days"
@@ -315,7 +444,7 @@ export function Sources({ dataset, onDataset, onBack }: Props) {
                   >
                     {[1, 2, 3, 4, 5].map((day) => (
                       <option key={day} value={day}>
-                        {day} día{day > 1 ? 's' : ''}
+                        {day} {t(day === 1 ? 'día' : 'días')}
                       </option>
                     ))}
                   </select>
@@ -323,16 +452,16 @@ export function Sources({ dataset, onDataset, onBack }: Props) {
               </div>
               {fieldErrors.date && (
                 <p id="date-error" className="field-error">
-                  {fieldErrors.date}
+                  {t(fieldErrors.date)}
                 </p>
               )}
               {fieldErrors.days && (
                 <p id="days-error" className="field-error">
-                  {fieldErrors.days}
+                  {t(fieldErrors.days)}
                 </p>
               )}
               <label>
-                Producto
+                {t('Producto')}
                 <select
                   id="firms-source"
                   name="source"
@@ -343,56 +472,69 @@ export function Sources({ dataset, onDataset, onBack }: Props) {
                 >
                   {Object.entries(firmsSourceLabels).map(([value, label]) => (
                     <option key={value} value={value}>
-                      {label}
+                      {t(label)}
                     </option>
                   ))}
                 </select>
               </label>
               <p id="source-help" className="form-help">
-                <Term id="nrt">NRT</Term> cubre datos recientes; <Term id="sp">SP</Term> es el
-                archivo de procesamiento estándar. <Term id="utc">UTC</Term> es la hora de la
-                consulta.{' '}
+                <Term id="nrt">NRT</Term>
+                {` ${t('cubre datos recientes;')} `}
+                <Term id="sp">SP</Term>
+                {` ${t('es el archivo de procesamiento estándar.')} `}
+                <Term id="utc">UTC</Term>
+                {` ${t('es la hora de la consulta.')}`}{' '}
                 <a
                   href="https://firms.modaps.eosdis.nasa.gov/api/data_availability/"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Consulta las fechas disponibles.
+                  {t('Consulta las fechas disponibles.')}
                 </a>
               </p>
               {fieldErrors.source && (
                 <p id="source-error" className="field-error">
-                  {fieldErrors.source}
+                  {t(fieldErrors.source)}
                 </p>
               )}
               <button className="button-primary" type="submit">
                 <Icon name="Download" />
-                {busy ? 'Consultando…' : 'Consultar y comenzar nuevo replay'}
+                {t(busy ? 'Consultando…' : 'Consultar y comenzar nuevo replay')}
               </button>
             </fieldset>
             <p className="form-status" role="status" aria-live="polite">
-              {status}
+              {t(status)}
             </p>
             <p className="source-caption">
-              Un nuevo replay reemplaza el ejercicio actual. Una consulta vacía o fallida conserva
-              tu sesión.
+              {t(
+                'Un nuevo replay reemplaza el ejercicio actual. Una consulta vacía o fallida conserva tu sesión.',
+              )}
             </p>
           </form>
         </section>
         <section className="source-card source-wide" id="capas" tabIndex={-1}>
           <div className="section-label">
             <h2>
-              <Icon name="BookOpen" /> Qué significa cada capa
+              <Icon name="BookOpen" />
+              {` ${t('Qué significa cada capa')}`}
             </h2>
           </div>
           <div className="method-grid">
             <div>
-              <h3>Detecciones, no perímetros</h3>
+              <h3>{t('Detecciones, no perímetros')}</h3>
               <p>
-                Un punto <Term id="viirs">VIIRS</Term> indica una anomalía térmica dentro de una{' '}
-                <Term id="huella">huella</Term> del sensor. Los conteos, la{' '}
-                <Term id="confianza">confianza</Term> y la <Term id="frp">FRP</Term> no determinan
-                por sí solos área quemada, velocidad de propagación o peligro para una población.
+                {`${t('Un punto')} `}
+                <Term id="viirs">VIIRS</Term>
+                {` ${t('indica una anomalía térmica dentro de una')}`}{' '}
+                <Term id="huella">{t('huella')}</Term>
+                {` ${t('del sensor. Los conteos, la')}`}{' '}
+                <Term id="confianza">{t('confianza')}</Term>
+                {` ${t('y la')} `}
+                <Term id="frp">FRP</Term>
+                {' ' +
+                  t(
+                    'no determinan por sí solos área quemada, velocidad de propagación o peligro para una población.',
+                  )}
               </p>
               <a
                 className="text-link"
@@ -404,26 +546,32 @@ export function Sources({ dataset, onDataset, onBack }: Props) {
               </a>
             </div>
             <div>
-              <h3>El reloj es de adquisición</h3>
+              <h3>{t('El reloj es de adquisición')}</h3>
               <p>
-                La secuencia usa la hora <Term id="utc">UTC</Term> registrada por el satélite. La
-                fuente no incluye la hora exacta en que cada observación se hizo pública. Los saltos
-                entre lecturas no se interpolan.
+                {`${t('La secuencia usa la hora')} `}
+                <Term id="utc">UTC</Term>
+                {' ' +
+                  t(
+                    'registrada por el satélite. La fuente no incluye la hora exacta en que cada observación se hizo pública. Los saltos entre lecturas no se interpolan.',
+                  )}
               </p>
             </div>
             <div>
-              <h3>La parte didáctica</h3>
+              <h3>{t('La parte didáctica')}</h3>
               <p>
-                Recursos, opciones y puntuación pertenecen al ejercicio. No se simulan extinción,
-                evacuados ni víctimas. La rúbrica no es un protocolo validado de respuesta a
-                emergencias.
+                {t(
+                  'Recursos, opciones y puntuación pertenecen al ejercicio. No se simulan extinción, evacuados ni víctimas. La rúbrica no es un protocolo validado de respuesta a emergencias.',
+                )}
               </p>
             </div>
             <div>
-              <h3>Fondos geográficos</h3>
+              <h3>{t('Fondos geográficos')}</h3>
               <p>
-                NASA <Term id="gibs">GIBS</Term> Blue Marble es una referencia estática, no una
-                imagen del incendio de esa fecha. Los fondos necesitan internet.
+                NASA <Term id="gibs">GIBS</Term>
+                {' ' +
+                  t(
+                    'Blue Marble es una referencia estática, no una imagen del incendio de esa fecha. Los fondos necesitan internet.',
+                  )}
               </p>
               <a
                 className="text-link"
@@ -439,7 +587,9 @@ export function Sources({ dataset, onDataset, onBack }: Props) {
         <section className="source-card source-wide">
           <div className="section-label">
             <h2>
-              <Icon name="Activity" /> Catálogo de eventos <Term id="eonet">EONET</Term>
+              <Icon name="Activity" />
+              {` ${t('Catálogo de eventos')} `}
+              <Term id="eonet">EONET</Term>
             </h2>
             <button
               type="button"
@@ -448,15 +598,16 @@ export function Sources({ dataset, onDataset, onBack }: Props) {
               onClick={() => void fetchEvents()}
             >
               <Icon name="RotateCcw" />
-              {eventsBusy ? 'Consultando…' : 'Consultar catálogo'}
+              {t(eventsBusy ? 'Consultando…' : 'Consultar catálogo')}
             </button>
           </div>
           <p>
-            Eventos registrados por EONET. Elegir uno completa el área y la fecha de la consulta,
-            sin atribuir automáticamente los puntos FIRMS a ese evento.
+            {t(
+              'Eventos registrados por EONET. Elegir uno completa el área y la fecha de la consulta, sin atribuir automáticamente los puntos FIRMS a ese evento.',
+            )}
           </p>
           <p className="form-help" role="status">
-            {eventStatus}
+            {t(eventStatus)}
           </p>
           <div className="events-list">
             {events.map((event) => {
@@ -465,14 +616,15 @@ export function Sources({ dataset, onDataset, onBack }: Props) {
                 <article className="event-card" key={event.id}>
                   <span className="eyebrow">{event.id}</span>
                   <h3>{event.title}</h3>
-                  <p>{point?.date ?? 'Sin punto disponible'} · EONET</p>
+                  <p>{t(point?.date ?? 'Sin punto disponible')} · EONET</p>
                   <button
                     className="button-secondary"
                     type="button"
                     disabled={!point || busy}
                     onClick={() => selectEvent(event)}
                   >
-                    Usar sector <Icon name="ArrowRight" />
+                    {`${t('Usar sector')} `}
+                    <Icon name="ArrowRight" />
                   </button>
                 </article>
               );

@@ -1,4 +1,5 @@
 import { type Dispatch, useEffect, useMemo, useRef, useState } from 'react';
+import type { IncidentDataset } from '@/domain/incidents';
 import {
   availableResources,
   canAfford,
@@ -11,7 +12,8 @@ import {
   stageFor,
   visibleObservations,
 } from '@/domain/replay';
-import type { WorkspaceAction, WorkspaceState } from '@/domain/workspace';
+import { prepareSession, type WorkspaceAction, type WorkspaceState } from '@/domain/workspace';
+import { getLanguage, t } from '@/lib/i18n';
 import {
   holdLabel,
   resourceAmount,
@@ -19,9 +21,13 @@ import {
   shortfallLabel,
   unknowns,
 } from '@/lib/presentation';
+import { CommandAi } from '@/ui/CommandAi';
+import { CommandCases } from '@/ui/CommandCases';
 import { Icon, type IconName } from '@/ui/Icon';
+import { IncidentReplay } from '@/ui/IncidentReplay';
 import { MapPanel } from '@/ui/MapPanel';
 import { Term } from '@/ui/Term';
+import { ExpandWorkspace, PanelDisclosure } from '@/ui/WorkspaceControls';
 
 const resourceIcons: Record<ResourceKind, IconName> = {
   field: 'Users',
@@ -50,8 +56,10 @@ function meterSlots(
 interface Props {
   state: WorkspaceState;
   dispatch: Dispatch<WorkspaceAction>;
+  incident: IncidentDataset | null;
+  onIncident: (dataset: IncidentDataset | null) => void;
 }
-export function Workspace({ state, dispatch }: Props) {
+export function Workspace({ state, dispatch, incident, onIncident }: Props) {
   const { session, frame: index, selected, note } = state;
   const visible = useMemo(
     () => (session ? visibleObservations(session, index) : []),
@@ -62,6 +70,7 @@ export function Workspace({ state, dispatch }: Props) {
   const decisionRef = useRef<HTMLElement>(null);
   const previousFrame = useRef(index);
   const historyLength = session?.history.length ?? 0;
+  const [expanded, setExpanded] = useState(false);
   const [trackedHistory, setTrackedHistory] = useState(historyLength);
   const [dismissedAt, setDismissedAt] = useState<number | null>(null);
   if (trackedHistory !== historyLength) {
@@ -75,6 +84,27 @@ export function Workspace({ state, dispatch }: Props) {
     }
   }, [index]);
   if (!session || !frame) return null;
+  const cases = (
+    <CommandCases
+      key={incident?.id ?? `${session.dataset.id}:${Boolean(session.dataset.userImported)}`}
+      dataset={session.dataset}
+      incident={incident}
+      onIncident={onIncident}
+      onLoad={(dataset) => {
+        const next = prepareSession(dataset);
+        onIncident(null);
+        dispatch({ type: 'load', session: next });
+      }}
+      onSources={() => dispatch({ type: 'navigate', view: 'sources' })}
+    />
+  );
+  if (incident)
+    return (
+      <>
+        {cases}
+        <IncidentReplay key={incident.id} dataset={incident} />
+      </>
+    );
   const stage = stageFor(session, index);
   const readonly = index < session.history.length;
   const complete = session.history.length === session.frames.length;
@@ -93,50 +123,59 @@ export function Workspace({ state, dispatch }: Props) {
     <>
       <section className="intro-row">
         <div>
-          <p className="eyebrow">EJERCICIO DE OBSERVACIÓN · {frame.at.slice(0, 10)}</p>
+          <p className="eyebrow">
+            {`${t('EJERCICIO DE OBSERVACIÓN ·')} `}
+            {frame.at.slice(0, 10)}
+          </p>
           <h1>
-            {session.dataset.title}
+            {t(session.dataset.title)}
             <span className="text-orange-400">.</span>
           </h1>
-          <p className="intro-description">{session.dataset.subtitle}</p>
+          <p className="intro-description">{t(session.dataset.subtitle)}</p>
         </div>
         <div className="intro-actions">
           <span className="data-badge">
-            <Icon name="Satellite" /> Datos reales
+            <Icon name="Satellite" />{' '}
+            {session.dataset.userImported ? t('Datos importados') : t('Datos reales')}
           </span>
           <button
             type="button"
             className="button-secondary"
             onClick={() => dispatch({ type: 'restart' })}
           >
-            <Icon name="RotateCcw" /> Reiniciar
+            <Icon name="RotateCcw" />
+            {` ${t('Reiniciar')}`}
           </button>
         </div>
       </section>
+      {cases}
       {state.notice && (
         <p className="replay-notice" role="status">
-          {state.notice}
+          {t(state.notice)}
         </p>
       )}
-      <div className="workspace-grid">
-        <section className="map-card" aria-label="Mapa y evolución del incidente">
+      <div className="workspace-grid studio-layout" data-expanded={expanded}>
+        <section className="map-card" aria-label={t('Mapa y evolución del incidente')}>
           <MapPanel
             bbox={session.dataset.bbox}
             observations={visible}
             currentIds={currentIds}
             at={frame.at}
+            actions={
+              <ExpandWorkspace expanded={expanded} onToggle={() => setExpanded(!expanded)} />
+            }
           />
           <div className="timeline-header">
             <div>
-              <span className="eyebrow">LÍNEA DE TIEMPO</span>
-              <h2>La información llega por etapas</h2>
+              <span className="eyebrow">{t('LÍNEA DE TIEMPO')}</span>
+              <h2>{t('La información llega por etapas')}</h2>
             </div>
             <span className="mono timeline-index">
               {String(index + 1).padStart(2, '0')} /{' '}
               {String(session.frames.length).padStart(2, '0')}
             </span>
           </div>
-          <fieldset className="timeline" aria-label="Etapas del replay">
+          <fieldset className="timeline" aria-label={t('Etapas del replay')}>
             {session.frames.map((item, i) => {
               const locked = i > session.history.length;
               const seen = i < session.history.length;
@@ -153,11 +192,11 @@ export function Workspace({ state, dispatch }: Props) {
                   <small>
                     <Icon name={locked ? 'LockKeyhole' : seen ? 'Check' : 'Satellite'} />
                     {locked ? (
-                      `Se revela al confirmar la etapa ${i}`
+                      t(`Se revela al confirmar la etapa ${i}`)
                     ) : (
                       <span>
                         +{item.observations.length}
-                        {seen ? ` · ${stageFor(session, i).criterion}` : ' · Actual'}
+                        {seen ? ` · ${t(stageFor(session, i).criterion)}` : ` ${t('· Actual')}`}
                       </span>
                     )}
                   </small>
@@ -166,15 +205,18 @@ export function Workspace({ state, dispatch }: Props) {
             })}
           </fieldset>
           <div className="map-note">
-            <Icon name="BookOpen" /> Las detecciones son puntos observados. No representan el frente
-            ni el área quemada.
+            <Icon name="BookOpen" />
+            {' ' +
+              t(
+                'Las detecciones son puntos observados. No representan el frente ni el área quemada.',
+              )}
           </div>
         </section>
         <aside className="command-panel">
           <section aria-labelledby="observations-heading">
             <div className="section-label">
-              <h2 id="observations-heading">Lo que sabemos</h2>
-              <span className="small-tag">OBSERVADO</span>
+              <h2 id="observations-heading">{t('Lo que sabemos')}</h2>
+              <span className="small-tag">{t('OBSERVADO')}</span>
             </div>
             <div className="observation-list" aria-live="polite">
               <div className="observation">
@@ -183,10 +225,15 @@ export function Workspace({ state, dispatch }: Props) {
                 </span>
                 <div>
                   <strong>
-                    Nuevas: {frame.observations.length} · Acumuladas: {visible.length}
+                    {`${t('Nuevas:')} `}
+                    {frame.observations.length}
+                    {` ${t('· Acumuladas:')} `}
+                    {visible.length}
                   </strong>
                   <small>
-                    Registros <Term id="viirs">VIIRS</Term> de esta etapa y del acumulado visible
+                    {`${t('Registros')} `}
+                    <Term id="viirs">VIIRS</Term>
+                    {` ${t('de esta etapa y del acumulado visible')}`}
                   </small>
                 </div>
               </div>
@@ -195,10 +242,15 @@ export function Workspace({ state, dispatch }: Props) {
                   <Icon name="ShieldCheck" />
                 </span>
                 <div>
-                  <strong>{confident} con confianza nominal o alta</strong>
+                  <strong>
+                    {confident}
+                    {` ${t('con confianza nominal o alta')}`}
+                  </strong>
                   <small>
-                    {visible.length - confident} con <Term id="confianza">confianza</Term> baja ·
-                    acumulado
+                    {visible.length - confident}
+                    {` ${t('con')} `}
+                    <Term id="confianza">{t('confianza')}</Term>
+                    {` ${t('baja · acumulado')}`}
                   </small>
                 </div>
               </div>
@@ -208,30 +260,27 @@ export function Workspace({ state, dispatch }: Props) {
                 </span>
                 <div>
                   <strong>
-                    <Term id="frp">FRP</Term> máxima:{' '}
+                    <Term id="frp">FRP</Term>
+                    {` ${t('máxima:')}`}{' '}
                     {Math.max(0, ...visible.map((point) => point.frp)).toFixed(1)}{' '}
                     <Term id="mw">MW</Term>
                   </strong>
-                  <small>Potencia radiativa observada · no área quemada</small>
+                  <small>{t('Potencia radiativa observada · no área quemada')}</small>
                 </div>
               </div>
             </div>
           </section>
-          <section aria-labelledby="unknowns-heading">
-            <div className="section-label">
-              <h2 id="unknowns-heading">Lo que no sabemos</h2>
-              <span className="small-tag muted-tag">NO DISPONIBLE</span>
-            </div>
+          <PanelDisclosure title={t('Lo que no sabemos')}>
             <ul className="unknown-list">
               {unknowns.map((item) => (
-                <li key={item}>{item}</li>
+                <li key={item}>{t(item)}</li>
               ))}
             </ul>
-          </section>
+          </PanelDisclosure>
           <section className="resource-section" aria-labelledby="resources-heading">
             <div className="section-label">
-              <h2 id="resources-heading">Recursos disponibles</h2>
-              <span className="small-tag muted-tag">EJERCICIO</span>
+              <h2 id="resources-heading">{t('Recursos disponibles')}</h2>
+              <span className="small-tag muted-tag">{t('EJERCICIO')}</span>
             </div>
             <div className="resource-grid">
               {(Object.keys(capacity) as ResourceKind[]).map((kind) => {
@@ -248,8 +297,8 @@ export function Workspace({ state, dispatch }: Props) {
                         <span className="text-slate-500 text-sm">/{capacity[kind]}</span>
                       </b>
                     </div>
-                    <small>{resourceInfo[kind].label}</small>
-                    <p className="resource-description">{resourceInfo[kind].description}</p>
+                    <small>{t(resourceInfo[kind].label)}</small>
+                    <p className="resource-description">{t(resourceInfo[kind].description)}</p>
                     <div className="resource-meter" aria-hidden="true">
                       {slots.map((slot, i) => {
                         const name = ['alpha', 'bravo', 'charlie'][i] ?? 'delta';
@@ -269,11 +318,14 @@ export function Workspace({ state, dispatch }: Props) {
                     </div>
                     {returns.length > 0 && (
                       <p className="resource-return">
-                        Ocupado: vuelve en la etapa {returns.map((value) => value + 1).join(' y ')}
+                        {`${t('Ocupado: vuelve en la etapa')} `}
+                        {returns
+                          .map((value) => value + 1)
+                          .join(getLanguage() === 'en' ? ' and ' : ' y ')}
                       </p>
                     )}
                     {(previewChoice?.cost[kind] ?? 0) > 0 && (
-                      <p className="resource-preview-label">Vista previa de la selección</p>
+                      <p className="resource-preview-label">{t('Vista previa de la selección')}</p>
                     )}
                   </div>
                 );
@@ -284,19 +336,19 @@ export function Workspace({ state, dispatch }: Props) {
             <section
               className="feedback-card"
               role="status"
-              aria-label="Lo que registraste en la etapa anterior"
+              aria-label={t('Lo que registraste en la etapa anterior')}
             >
               <div className="section-label">
-                <h2>Lo que registraste en la etapa anterior</h2>
+                <h2>{t('Lo que registraste en la etapa anterior')}</h2>
                 <button
                   type="button"
                   className="button-secondary"
                   onClick={() => setDismissedAt(index)}
                 >
-                  Cerrar
+                  {t('Cerrar')}
                 </button>
               </div>
-              <p>{previous.choice.feedback}</p>
+              <p>{t(previous.choice.feedback)}</p>
             </section>
           )}
           <section
@@ -307,12 +359,26 @@ export function Workspace({ state, dispatch }: Props) {
             ref={decisionRef}
           >
             <p className="eyebrow accent">
-              {readonly ? 'REVISIÓN' : 'TU TURNO'} · {stage.criterion}
+              {readonly ? t('REVISIÓN') : t('TU TURNO')} · {t(stage.criterion)}
             </p>
-            <h2 id="decision-title">{stage.title}</h2>
-            <p className="decision-description">{stage.prompt}</p>
+            <h2 id="decision-title">{t(stage.title)}</h2>
+            <p className="decision-description">{t(stage.prompt)}</p>
+            {!readonly && !complete && (
+              <CommandAi
+                key={session.dataset.id}
+                turnId={`${session.dataset.id}:${index}`}
+                stage={stage}
+                frame={frame}
+                cumulative={visible.length}
+                resources={resources}
+                onApply={(choice, value) => {
+                  dispatch({ type: 'select', choice });
+                  dispatch({ type: 'note', value });
+                }}
+              />
+            )}
             <fieldset>
-              <legend className="sr-only">Selecciona una acción para esta etapa</legend>
+              <legend className="sr-only">{t('Selecciona una acción para esta etapa')}</legend>
               <div className="choice-list">
                 {stage.choices.map((choice) => {
                   const gaps = shortfall(choice, resources);
@@ -328,7 +394,7 @@ export function Workspace({ state, dispatch }: Props) {
                         onChange={() => dispatch({ type: 'select', choice: choice.id })}
                       />
                       <span>
-                        <strong>{choice.title}</strong>
+                        <strong>{t(choice.title)}</strong>
                         <span className="cost-chips">
                           {(Object.keys(capacity) as ResourceKind[]).some(
                             (kind) => choice.cost[kind],
@@ -345,7 +411,7 @@ export function Workspace({ state, dispatch }: Props) {
                               <span className="cost-chip">{holdLabel(choice.hold)}</span>
                             </>
                           ) : (
-                            <span className="cost-chip">Sin asignación de recursos</span>
+                            <span className="cost-chip">{t('Sin asignación de recursos')}</span>
                           )}
                         </span>
                         {blocked && <small>{shortfallLabel(gaps)}</small>}
@@ -357,15 +423,16 @@ export function Workspace({ state, dispatch }: Props) {
             </fieldset>
             {selectedChoice && (
               <div className="selected-impact">
-                <p>{readonly ? selectedChoice.feedback : selectedChoice.description}</p>
+                <p>{t(readonly ? selectedChoice.feedback : selectedChoice.description)}</p>
                 {!readonly && (
                   <label className="note-label">
-                    Tu razonamiento <span>(opcional)</span>
+                    {`${t('Tu razonamiento')} `}
+                    <span>{t('(opcional)')}</span>
                     <textarea
                       maxLength={500}
                       value={note}
                       onChange={(event) => dispatch({ type: 'note', value: event.target.value })}
-                      placeholder="¿Qué sabes y qué falta por verificar?"
+                      placeholder={t('¿Qué sabes y qué falta por verificar?')}
                       rows={2}
                     />
                   </label>
@@ -379,16 +446,16 @@ export function Workspace({ state, dispatch }: Props) {
               onClick={() => dispatch({ type: 'confirm', frame: index })}
             >
               {complete
-                ? 'Ver debrief'
+                ? t('Ver debrief')
                 : readonly
-                  ? 'Volver a la etapa actual'
+                  ? t('Volver a la etapa actual')
                   : index === session.frames.length - 1
-                    ? 'Confirmar y ver debrief'
-                    : 'Confirmar y avanzar'}{' '}
+                    ? t('Confirmar y ver debrief')
+                    : t('Confirmar y avanzar')}{' '}
               <Icon name="ArrowRight" />
             </button>
             <p className="decision-hint">
-              Tu decisión se guarda antes de revelar la siguiente lectura.
+              {t('Tu decisión se guarda antes de revelar la siguiente lectura.')}
             </p>
           </section>
         </aside>
@@ -396,23 +463,29 @@ export function Workspace({ state, dispatch }: Props) {
       <section className="journal-section">
         <div className="section-label">
           <h2>
-            <Icon name="Radio" /> Bitácora de decisiones
+            <Icon name="Radio" />
+            {` ${t('Bitácora de decisiones')}`}
           </h2>
-          <span className="muted text-sm">Solo se registra lo que ya decidiste</span>
+          <span className="muted text-sm">{t('Solo se registra lo que ya decidiste')}</span>
         </div>
         {session.history.length ? (
           session.history.map((entry) => (
             <article className="journal-row" key={entry.frame}>
               <time dateTime={entry.at}>{entry.at.slice(11, 16)} UTC</time>
               <div>
-                <strong>{entry.choice.title}</strong>
-                <p>{entry.choice.feedback}</p>
-                {entry.note && <p className="journal-note">Tu razonamiento: {entry.note}</p>}
+                <strong>{t(entry.choice.title)}</strong>
+                <p>{t(entry.choice.feedback)}</p>
+                {entry.note && (
+                  <p className="journal-note">
+                    {`${t('Tu razonamiento:')} `}
+                    {entry.note}
+                  </p>
+                )}
               </div>
             </article>
           ))
         ) : (
-          <p className="empty-journal">Tu primera decisión iniciará la bitácora.</p>
+          <p className="empty-journal">{t('Tu primera decisión iniciará la bitácora.')}</p>
         )}
       </section>
     </>

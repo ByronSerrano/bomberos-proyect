@@ -1,6 +1,7 @@
 import { type ReactNode, type ToggleEvent, useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { type GlossaryId, glossary } from '@/lib/glossary';
+import { t } from '@/lib/i18n';
 
 const edge = 8;
 const gap = 6;
@@ -55,8 +56,8 @@ export function Term({ id, children }: { id: GlossaryId; children: ReactNode }) 
       </button>
       {createPortal(
         <span id={popoverId} popover="auto" className="term-popover" onToggle={track}>
-          <strong>{entry.title}</strong>
-          <p>{entry.body}</p>
+          <strong>{t(entry.title)}</strong>
+          <p>{t(entry.body)}</p>
           <button
             type="button"
             className="term-more"
@@ -64,7 +65,7 @@ export function Term({ id, children }: { id: GlossaryId; children: ReactNode }) 
               window.dispatchEvent(new Event('disaster-replay:layers'));
             }}
           >
-            Qué significa cada capa
+            {t('Qué significa cada capa')}
           </button>
         </span>,
         document.body,

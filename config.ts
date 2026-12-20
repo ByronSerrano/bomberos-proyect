@@ -14,6 +14,9 @@ export const configSchema = z
     WEB_PORT: port.default(5173),
     // Intentionally no default/fallback. Required by FIRMS requests, not by offline replay.
     FIRMS_MAP_KEY: optionalTrimmedString,
+    GEOCODING_SEARCH_URL: z
+      .url({ protocol: /^https$/ })
+      .default('https://nominatim.openstreetmap.org/search'),
     // Optional local Chromium path for browser tests; otherwise use Playwright's browser.
     E2E_BROWSER_PATH: optionalTrimmedString,
     E2E_TARGET: z.enum(['development', 'production']).default('development'),
